@@ -1,0 +1,6 @@
+{
+  "name": "Barbearia Maciano — Cursos de Barbeiro",
+  "description": "Cursos presenciais de barbeiro profissional em Jardim Jordão, Jaboatão dos Guararapes – PE. Tradição desde 2002 com Adriano Maciano.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
