@@ -1,17 +1,22 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     color-scheme: dark;
-    --bg-canvas: #12100E;
-    --bg-surface: #1B1410;
-    --bg-leather: #251A13;
-    --border-subtle: #3A291E;
-    --gold-primary: #C99E44;
-    --gold-hover: #D8B059;
-    --amber-soft: #9E742B;
-    --text-primary: #F5EFE6;
-    --text-secondary: #C7B9A5;
+    --bg-canvas: #120F0C;
+    --bg-canvas-elevated: #16120E;
+    --bg-surface: #1B1612;
+    --bg-surface-hover: #221C16;
+    --border-gold: rgba(212, 168, 83, 0.14);
+    --border-neutral: rgba(255, 248, 235, 0.08);
+    --border-input: rgba(212, 168, 83, 0.18);
+    --gold-primary: #D4A853;
+    --gold-hover: #E0B866;
+    --gold-active: #C2953E;
+    --text-primary: #F8F5EF;
+    --text-secondary: #A89E90;
+    --text-on-gold: #14100C;
   }
 
   html {
@@ -19,8 +24,10 @@
     overflow-x: clip;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 168, 83, 0.22) transparent;
   }
 
   body {
@@ -34,8 +41,34 @@
   button,
   a,
   input,
+  textarea,
   summary {
     touch-action: manipulation;
+  }
+
+  /* Global custom thin scrollbar — no arrows, transparent track, subtle warm brass thumb */
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(212, 168, 83, 0.22);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(212, 168, 83, 0.4);
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
   }
 }
 
@@ -47,11 +80,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural grain & vignette without heavy blur */
+/* Subtle top radial espresso warmth — no pure black, no heavy blur */
 .hero-backdrop {
   background-image:
-    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(201, 158, 68, 0.11) 0%, rgba(37, 26, 19, 0.28) 45%, transparent 78%),
-    linear-gradient(180deg, #16110D 0%, #12100E 55%, #12100E 100%);
+    radial-gradient(ellipse 72% 52% at 50% 0%, rgba(212, 168, 83, 0.09) 0%, rgba(26, 20, 15, 0.68) 46%, transparent 78%),
+    linear-gradient(180deg, #1A140F 0%, #120F0C 52%, #120F0C 100%);
 }
 
 /* Hero Crest Container Float — ONLY applied to outer wrapper, never directly to <img> */
@@ -104,7 +137,7 @@
   z-index: 1;
 }
 
-/* Pure CSS Border Beam — EXCLUSIVELY for the 4 main course cards */
+/* Pure CSS Border Beam — EXCLUSIVELY for the 4 main course cards (1.5px metallic brass) */
 @keyframes beamRotate {
   from {
     transform: rotate(0deg);
@@ -139,9 +172,9 @@
     from 0deg,
     transparent 0deg,
     transparent 275deg,
-    rgba(158, 116, 43, 0.35) 310deg,
-    #C99E44 338deg,
-    #F3D999 352deg,
+    rgba(194, 149, 62, 0.35) 310deg,
+    #D4A853 338deg,
+    #F3DBA0 352deg,
     transparent 360deg
   );
   animation: beamRotate var(--beam-duration, 8s) linear infinite;
@@ -154,9 +187,9 @@
     from 0deg,
     transparent 0deg,
     transparent 240deg,
-    rgba(158, 116, 43, 0.5) 292deg,
-    #D8B059 332deg,
-    #FFF0C4 352deg,
+    rgba(194, 149, 62, 0.5) 292deg,
+    #E0B866 332deg,
+    #FFF2CC 352deg,
     transparent 360deg
   );
 }
@@ -183,7 +216,7 @@
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.45;
+    opacity: 0.42;
   }
   55% {
     transform: scale(1.24);
@@ -195,13 +228,13 @@
   animation: softPulse 4s ease-in-out infinite;
 }
 
-/* Scroll Reveal (Compositor-only: opacity + transform) */
+/* Scroll Reveal (Compositor-only: opacity + transform, 220ms–360ms crisp entrance) */
 .reveal-item {
   opacity: 0;
-  transform: translate3d(0, 12px, 0);
+  transform: translate3d(0, 8px, 0);
   transition:
-    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
 }
 
@@ -210,31 +243,38 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* Assistant Window Entrance */
-@keyframes chatOpen {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
+/* Invisible-at-rest sidebar/drawer scrollbar (reveals smoothly on hover) */
+.sidebar-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
-.chat-panel-enter {
-  transform-origin: bottom right;
-  animation: chatOpen 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(212, 168, 83, 0.28);
 }
 
 /* Thin subtle scrollbar inside chat area */
 .chat-scroll {
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: rgba(201, 158, 68, 0.32) transparent;
+  scrollbar-color: rgba(212, 168, 83, 0.22) transparent;
 }
 
 .chat-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .chat-scroll::-webkit-scrollbar-track {
@@ -242,8 +282,46 @@
 }
 
 .chat-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(201, 158, 68, 0.32);
+  background-color: rgba(212, 168, 83, 0.22);
   border-radius: 9999px;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(212, 168, 83, 0.4);
+}
+
+/* Fast, ghost-free modal/drawer animations (GPU transform + opacity only) */
+.modal-backdrop {
+  transition: opacity 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.modal-backdrop[data-state='closed'] {
+  transition: opacity 130ms ease-in;
+}
+
+/* Mobile bottom-sheet (< 640px): slides down 100% opaque, zero ghosting */
+.modal-sheet-card {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-sheet-card[data-state='closed'] {
+  transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet-card {
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .modal-sheet-card[data-state='closed'] {
+    transition:
+      transform 110ms ease-in,
+      opacity 110ms ease-in;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -255,14 +333,18 @@
   .cta-gold-shimmer::after,
   .course-beam-spinner,
   .status-dot-ring,
-  .wa-soft-pulse,
-  .chat-panel-enter {
+  .wa-soft-pulse {
     animation: none !important;
   }
 
   .reveal-item {
     opacity: 1 !important;
     transform: none !important;
+    transition: none !important;
+  }
+
+  .modal-backdrop,
+  .modal-sheet-card {
     transition: none !important;
   }
 }

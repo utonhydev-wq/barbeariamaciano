@@ -224,7 +224,7 @@ export function BarberLineArtBackdrop({ className = '' }: { className?: string }
       <circle cx="192" cy="86" r="10" />
       <path d="M135 78 189 22" />
       <path d="M185 78 131 22" />
-      <circle cx="160" cy="52" r="2.2" fill="currentColor" />
+      <circle cx="160" cy="52" r="2.2" />
       {/* Comb silhouette on left */}
       <path d="M36 52h56v14H36z" />
       <path d="M44 52v8M52 52v8M60 52v8M68 52v8M76 52v8M84 52v8" />
@@ -240,11 +240,14 @@ export function BarberLineArtBackdrop({ className = '' }: { className?: string }
  */
 export function CornerFlourishes() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <span className="absolute top-3 left-3 h-4 w-4 border-t border-l border-[#C99E44]/40" />
-      <span className="absolute top-3 right-3 h-4 w-4 border-t border-r border-[#C99E44]/40" />
-      <span className="absolute bottom-3 left-3 h-4 w-4 border-b border-l border-[#C99E44]/40" />
-      <span className="absolute bottom-3 right-3 h-4 w-4 border-b border-r border-[#C99E44]/40" />
+    <div
+      className="pointer-events-none select-none absolute inset-0 overflow-hidden"
+      aria-hidden="true"
+    >
+      <span className="absolute top-3 left-3 h-4 w-4 border-t border-l border-[#D4A853]/35" />
+      <span className="absolute top-3 right-3 h-4 w-4 border-t border-r border-[#D4A853]/35" />
+      <span className="absolute bottom-3 left-3 h-4 w-4 border-b border-l border-[#D4A853]/35" />
+      <span className="absolute bottom-3 right-3 h-4 w-4 border-b border-r border-[#D4A853]/35" />
     </div>
   );
 }

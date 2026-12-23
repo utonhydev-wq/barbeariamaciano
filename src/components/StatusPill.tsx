@@ -9,11 +9,11 @@ export function StatusPill({ status, variant }: StatusPillProps) {
   const isOpen = status.isOpen;
 
   const containerClasses = isOpen
-    ? 'border-emerald-500/35 bg-emerald-950/55 text-emerald-200'
-    : 'border-rose-500/35 bg-rose-950/55 text-rose-200';
+    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+    : 'border-rose-500/35 bg-rose-950/60 text-rose-200';
 
-  const dotClasses = isOpen ? 'bg-emerald-400' : 'bg-rose-400';
-  const ringClasses = isOpen ? 'bg-emerald-400/70' : 'bg-rose-400/70';
+  const dotClasses = isOpen ? 'bg-emerald-400' : 'bg-[#FB7185]';
+  const ringClasses = isOpen ? 'bg-emerald-400/70' : 'bg-[#FB7185]/70';
 
   if (variant === 'compact') {
     return (

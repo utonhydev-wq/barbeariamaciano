@@ -16,11 +16,11 @@ export default function App() {
   useScrollReveal();
 
   return (
-    <div className="min-h-[100dvh] bg-[#12100E] text-[#F5EFE6]">
+    <div className="relative z-0 min-h-[100dvh] bg-[#120F0C] text-[#F8F5EF]">
       <ScrollProgressBar />
       <Header status={businessStatus} />
 
-      <main>
+      <main className="relative z-0">
         <HeroSection status={businessStatus} />
         <VideoPresentationSection />
         <CoursesSection />

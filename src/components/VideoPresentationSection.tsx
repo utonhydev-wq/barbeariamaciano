@@ -219,18 +219,18 @@ export function VideoPresentationSection() {
   return (
     <section
       id="apresentacao"
-      className="scroll-mt-20 relative border-t border-[#3A291E]/75 bg-[#15100D] py-16 sm:py-20 lg:py-24"
+      className="scroll-mt-20 relative border-t border-[#D4A853]/[0.14] bg-[#16120E] py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
           {/* Video Column — Vertical 9:16 custom player without native controls */}
-          <div className="reveal-item flex flex-col items-center">
-            <div className="relative w-full max-w-[330px] rounded-2xl border border-[#C99E44]/35 bg-[#1B1410] p-2">
+          <div className="reveal-item flex flex-col items-center min-w-0">
+            <div className="relative w-full max-w-[330px] rounded-2xl border border-[#D4A853]/30 bg-[#1B1612] p-2">
               <div
                 ref={containerRef}
                 onMouseMove={handlePlayerMouseMove}
                 onMouseLeave={handlePlayerMouseLeave}
-                className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-[#12100E] select-none"
+                className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-[#120F0C] select-none"
               >
                 <video
                   ref={videoRef}
@@ -291,7 +291,7 @@ export function VideoPresentationSection() {
                     onPointerDown={(e) => e.stopPropagation()}
                     aria-label={isMuted ? 'Ativar som' : 'Silenciar vídeo'}
                     aria-pressed={isMuted}
-                    className="flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#C99E44]/70 bg-[#12100E]/75 text-[#F5EFE6] transition-[opacity,transform] duration-200 hover:border-[#C99E44] hover:text-[#C99E44] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C99E44]"
+                    className="flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#D4A853]/70 bg-[#120F0C]/75 text-[#F8F5EF] transition-[opacity,transform,border-color,color] duration-200 hover:border-[#D4A853] hover:text-[#D4A853] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
                   >
                     {isMuted ? (
                       <svg
@@ -332,7 +332,7 @@ export function VideoPresentationSection() {
                     onPointerDown={(e) => e.stopPropagation()}
                     aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
                     aria-pressed={isFullscreen}
-                    className="flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#C99E44]/70 bg-[#12100E]/75 text-[#F5EFE6] transition-[opacity,transform] duration-200 hover:border-[#C99E44] hover:text-[#C99E44] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C99E44]"
+                    className="flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#D4A853]/70 bg-[#120F0C]/75 text-[#F8F5EF] transition-[opacity,transform,border-color,color] duration-200 hover:border-[#D4A853] hover:text-[#D4A853] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
                   >
                     {isFullscreen ? (
                       <svg
@@ -387,7 +387,7 @@ export function VideoPresentationSection() {
                   }}
                   aria-label={isPlaying ? 'Pausar vídeo' : 'Reproduzir vídeo'}
                   aria-pressed={isPlaying}
-                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex h-16 w-16 sm:h-20 sm:w-20 cursor-pointer items-center justify-center rounded-full border-2 border-[#C99E44] bg-[#12100E]/75 text-[#C99E44] shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-300 hover:scale-105 active:scale-95 focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C99E44] ${
+                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex h-16 w-16 sm:h-20 sm:w-20 cursor-pointer items-center justify-center rounded-full border-2 border-[#D4A853] bg-[#120F0C]/75 text-[#D4A853] shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-300 hover:scale-105 active:scale-95 focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4A853] ${
                     controlsVisible
                       ? 'opacity-100 pointer-events-auto'
                       : 'opacity-0 pointer-events-none'
@@ -420,7 +420,7 @@ export function VideoPresentationSection() {
                   data-testid="video-bottom-controls"
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
-                  className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#12100E]/90 via-[#12100E]/55 to-transparent px-3.5 pt-8 pb-3 transition-[opacity,transform] duration-300 ${
+                  className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#120F0C]/90 via-[#120F0C]/55 to-transparent px-3.5 pt-8 pb-3 transition-[opacity,transform] duration-300 ${
                     controlsVisible
                       ? 'opacity-100 translate-y-0 pointer-events-auto'
                       : 'opacity-0 translate-y-2 pointer-events-none'
@@ -430,13 +430,13 @@ export function VideoPresentationSection() {
                   <div className="relative flex h-6 items-center">
                     <div className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/25">
                       <div
-                        className="h-full rounded-full bg-[#C99E44]"
+                        className="h-full rounded-full bg-[#D4A853]"
                         style={{ width: `${progressPercent}%` }}
                       />
                     </div>
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#12100E] bg-[#C99E44] shadow-sm"
+                      className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#120F0C] bg-[#D4A853] shadow-sm"
                       style={{ left: `${progressPercent}%` }}
                     />
                     <input
@@ -474,7 +474,7 @@ export function VideoPresentationSection() {
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span
                       data-testid="video-time-display"
-                      className="text-xs font-medium text-[#F5EFE6] tabular-nums"
+                      className="text-xs font-medium text-[#F8F5EF] tabular-nums"
                     >
                       {formatTime(currentTime)} / {formatTime(duration)}
                     </span>
@@ -496,10 +496,10 @@ export function VideoPresentationSection() {
                             }}
                             aria-pressed={isActive}
                             aria-label={`Velocidade ${speed}x`}
-                            className={`inline-flex min-h-[28px] min-w-[34px] cursor-pointer items-center justify-center rounded-md border px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C99E44] ${
+                            className={`inline-flex min-h-[28px] min-w-[34px] cursor-pointer items-center justify-center rounded-md border px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#D4A853] ${
                               isActive
-                                ? 'border-[#C99E44] bg-[#C99E44] text-[#12100E]'
-                                : 'border-[#C99E44]/25 bg-[#12100E]/70 text-[#F5EFE6]/85 hover:border-[#C99E44]/60 hover:text-[#F5EFE6]'
+                                ? 'border-[#D4A853] bg-[#D4A853] text-[#14100C]'
+                                : 'border-[#D4A853]/25 bg-[#120F0C]/70 text-[#F8F5EF]/85 hover:border-[#D4A853]/60 hover:text-[#F8F5EF]'
                             }`}
                           >
                             {speed}x
@@ -511,25 +511,26 @@ export function VideoPresentationSection() {
                 </div>
               </div>
             </div>
-            <p className="mt-3 text-center text-xs text-[#C7B9A5]">
+            <p className="mt-3 text-center text-xs text-[#A89E90]">
               Recado direto de {BRAND.instructor} · Aperte o play para assistir
             </p>
           </div>
 
           {/* Editorial Text Column */}
-          <div className="reveal-item" style={{ '--reveal-delay': '100ms' } as React.CSSProperties}>
-            <div className="relative rounded-2xl border border-[#3A291E] bg-[#1B1410] p-6 sm:p-8">
+          <div className="reveal-item min-w-0" style={{ '--reveal-delay': '80ms' } as React.CSSProperties}>
+            <div className="relative rounded-2xl border border-[#D4A853]/[0.14] bg-[#1B1612] p-6 sm:p-8">
               <CornerFlourishes />
 
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#C99E44]">
+              <p className="text-xs font-semibold tracking-[0.14em] text-[#D4A853]">
                 Instrutor {BRAND.instructorFullName}
               </p>
 
-              <h2 className="font-display mt-2.5 text-2xl leading-tight font-bold text-[#F5EFE6] text-balance sm:text-3xl lg:text-[2.15rem]">
-                Conheça o Curso Direto com {BRAND.instructor}
+              <h2 className="font-display mt-2.5 text-2xl leading-tight font-bold text-[#F8F5EF] text-balance sm:text-3xl lg:text-[2.15rem]">
+                Conheça o Curso Direto com{' '}
+                <span className="text-[#D4A853]">{BRAND.instructor}</span>
               </h2>
 
-              <p className="mt-4 text-sm leading-relaxed text-[#C7B9A5] sm:text-base">
+              <p className="mt-4 text-sm leading-relaxed text-[#A89E90] sm:text-base">
                 Com mais de duas décadas à frente da {BRAND.name} em Jardim Jordão,{' '}
                 {BRAND.instructor} preparou um método direto ao ponto: menos enrolação e mais
                 prática real de barbearia para você sair cortando com segurança.
@@ -538,14 +539,14 @@ export function VideoPresentationSection() {
               <ul className="mt-6 space-y-4">
                 {VIDEO_HIGHLIGHTS.map((item) => (
                   <li key={item.title} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#C99E44]/40 bg-[#251A13] text-[#C99E44]">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#D4A853]/35 bg-[#221C16] text-[#D4A853]">
                       <CheckMarkIcon className="w-3.5 h-3.5" />
                     </span>
-                    <div>
-                      <h3 className="text-sm sm:text-base font-semibold text-[#F5EFE6]">
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-semibold text-[#F8F5EF]">
                         {item.title}
                       </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#C7B9A5]">
+                      <p className="mt-1 text-sm leading-relaxed text-[#A89E90]">
                         {item.detail}
                       </p>
                     </div>
@@ -558,9 +559,9 @@ export function VideoPresentationSection() {
                   href={whatsappVideoHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2.5 w-full px-5 py-3.5 text-center text-sm font-semibold leading-snug box-border overflow-hidden rounded-xl bg-[#C99E44] text-[#12100E] transition-colors duration-200 hover:bg-[#D8B059] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5EFE6]"
+                  className="flex items-center justify-center gap-2.5 w-full min-h-[48px] px-5 py-3.5 text-center text-sm font-semibold leading-snug box-border overflow-hidden rounded-xl bg-[#D4A853] text-[#14100C] transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#E0B866] active:scale-[0.98] active:bg-[#C2953E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
                 >
-                  <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                  <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
                   <span>Tirar Dúvidas no WhatsApp</span>
                 </a>
 
@@ -568,9 +569,9 @@ export function VideoPresentationSection() {
                   href={BRAND.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2.5 w-full sm:w-auto sm:shrink-0 px-5 py-3.5 text-center text-sm font-medium leading-snug box-border overflow-hidden rounded-xl border border-[#3A291E] bg-[#251A13] text-[#F5EFE6] transition-colors duration-200 hover:border-[#C99E44]/60 hover:text-[#C99E44] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C99E44]"
+                  className="flex items-center justify-center gap-2.5 w-full sm:w-auto sm:shrink-0 min-h-[48px] px-5 py-3.5 text-center text-sm font-medium leading-snug box-border overflow-hidden rounded-xl border border-[#D4A853]/[0.18] bg-[#221C16] text-[#F8F5EF] transition-[transform,border-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853]/65 hover:text-[#D4A853] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
                 >
-                  <InstagramIcon className="w-4 h-4 shrink-0 text-[#C99E44]" />
+                  <InstagramIcon className="w-[18px] h-[18px] shrink-0 text-[#D4A853]" />
                   <span>{BRAND.instagramHandle}</span>
                 </a>
               </div>
