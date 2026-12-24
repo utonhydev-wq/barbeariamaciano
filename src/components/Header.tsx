@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BRAND, NAV_LINKS, buildWhatsAppUrl } from '../data/siteData';
 import type { BusinessStatus } from '../utils/businessHours';
@@ -6,9 +7,10 @@ import { StatusPill } from './StatusPill';
 
 interface HeaderProps {
   status: BusinessStatus;
+  onOpenBooking: () => void;
 }
 
-export function Header({ status }: HeaderProps) {
+export function Header({ status, onOpenBooking }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -29,13 +31,13 @@ export function Header({ status }: HeaderProps) {
         className="fixed top-0 left-0 right-0 z-30 border-b border-[#D4A853]/[0.14] bg-[#120F0C]/95"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2.5 sm:gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3 xl:gap-5 px-3 py-3 sm:px-6 lg:px-8">
           {/* Left Zone: Circular Logo + Full Unclipped Brand Name + Compact Status Pill */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
             <a
               href="#inicio"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2 sm:gap-2.5 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+              className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
             >
               <span className="block h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full aspect-square overflow-hidden border border-[#D4A853]/50 bg-[#120F0C]">
                 <img
@@ -57,7 +59,7 @@ export function Header({ status }: HeaderProps) {
           {/* Center Zone (Desktop): Clean Horizontal Nav */}
           <nav
             aria-label="Navegação principal"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#A89E90]"
+            className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-[#A89E90]"
           >
             {NAV_LINKS.map((link) => (
               <a
@@ -70,20 +72,28 @@ export function Header({ status }: HeaderProps) {
             ))}
           </nav>
 
-          {/* Right Zone (Desktop): Instagram SVG + Primary CTA */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          {/* Right Zone (Desktop): Instagram SVG + Agende seu Corte + Primary CTA */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <a
               href={BRAND.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Instagram oficial ${BRAND.instagramHandle}`}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D4A853]/[0.16] bg-[#1B1612] text-[#A89E90] transition-[transform,border-color,color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853]/60 hover:bg-[#221C16] hover:text-[#D4A853] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#D4A853]/[0.16] bg-[#1B1612] text-[#A89E90] transition-[transform,border-color,color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853]/60 hover:bg-[#221C16] hover:text-[#D4A853] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
             >
               <InstagramIcon className="w-[18px] h-[18px] shrink-0" />
             </a>
+            <button
+              type="button"
+              onClick={onOpenBooking}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D4A853]/40 bg-[#1B1612] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#F8F5EF] whitespace-nowrap transition-[transform,border-color,background-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853] hover:bg-[#221C16] hover:text-[#D4A853] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+            >
+              <CalendarDays className="h-4 w-4 shrink-0 text-[#D4A853]" aria-hidden="true" />
+              <span>Agende seu Corte</span>
+            </button>
             <a
               href="#cursos"
-              className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#D4A853] px-4 py-2 text-xs sm:text-sm font-semibold text-[#14100C] whitespace-nowrap transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#E0B866] active:scale-[0.98] active:bg-[#C2953E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#D4A853] px-4 py-2 text-xs sm:text-sm font-semibold text-[#14100C] whitespace-nowrap transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#E0B866] active:scale-[0.98] active:bg-[#C2953E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
             >
               Garantir Vaga
             </a>
@@ -157,13 +167,26 @@ export function Header({ status }: HeaderProps) {
             </nav>
 
             <div className="mt-4 flex flex-col gap-2.5 border-t border-[#D4A853]/[0.14] pt-4">
+              <button
+                type="button"
+                tabIndex={mobileOpen ? 0 : -1}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenBooking();
+                }}
+                className="flex items-center justify-center gap-2.5 w-full min-h-[46px] cursor-pointer px-5 py-3 text-center text-sm font-semibold leading-snug box-border overflow-hidden rounded-xl border border-[#D4A853]/45 bg-[#221C16] text-[#F8F5EF] transition-[transform,border-color,color] duration-200 hover:border-[#D4A853] hover:text-[#D4A853] active:scale-[0.98]"
+              >
+                <CalendarDays className="w-[18px] h-[18px] shrink-0 text-[#D4A853]" aria-hidden="true" />
+                <span>Agende seu Corte</span>
+              </button>
+
               <a
                 href={BRAND.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 tabIndex={mobileOpen ? 0 : -1}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2.5 w-full min-h-[44px] px-5 py-3 text-center text-sm font-medium leading-snug box-border overflow-hidden rounded-xl border border-[#D4A853]/[0.18] bg-[#221C16] text-[#F8F5EF] transition-[transform,border-color] duration-200 hover:border-[#D4A853]/60 active:scale-[0.98]"
+                className="flex items-center justify-center gap-2.5 w-full min-h-[44px] px-5 py-3 text-center text-sm font-medium leading-snug box-border overflow-hidden rounded-xl border border-[#D4A853]/[0.18] bg-[#16120E] text-[#F8F5EF] transition-[transform,border-color] duration-200 hover:border-[#D4A853]/60 active:scale-[0.98]"
               >
                 <InstagramIcon className="w-[18px] h-[18px] shrink-0 text-[#D4A853]" />
                 <span>Instagram {BRAND.instagramHandle}</span>

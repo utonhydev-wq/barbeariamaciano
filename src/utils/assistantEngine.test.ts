@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateAssistantReply, normalizeText } from './assistantEngine';
+import {
+  QUICK_CHIPS,
+  generateAssistantReply,
+  isBookingIntent,
+  matchDateFromText,
+  matchServiceFromText,
+  normalizeText,
+} from './assistantEngine';
 import { getBusinessStatus } from './businessHours';
 
 const openStatus = getBusinessStatus(new Date('2026-06-01T14:00:00Z')); // Mon 11:00 BRT
@@ -54,4 +61,43 @@ test('answers Google review and Instagram queries with official links', () => {
   const instaReply = generateAssistantReply('Qual o instagram de vocês?', openStatus);
   assert.equal(instaReply.action?.variant, 'instagram');
   assert.match(instaReply.action?.href ?? '', /barbearia_maciano2002/);
+});
+
+test('QUICK_CHIPS includes Agendar Corte and expected 4 shortcuts', () => {
+  assert.deepEqual([...QUICK_CHIPS], [
+    'Agendar Corte',
+    'Valores dos Cursos',
+    'Local e Horários',
+    'Fazer Inscrição',
+  ]);
+});
+
+test('isBookingIntent detects haircut booking queries without triggering on course queries', () => {
+  assert.equal(isBookingIntent('Agendar Corte'), true);
+  assert.equal(isBookingIntent('Quero cortar o cabelo hoje'), true);
+  assert.equal(isBookingIntent('Tem vaga hoje?'), true);
+  assert.equal(isBookingIntent('Qual horário disponível amanhã?'), true);
+  assert.equal(isBookingIntent('Marcar corte'), true);
+  assert.equal(isBookingIntent('Quero garantir minha vaga no curso completo'), false);
+  assert.equal(isBookingIntent('Valores dos Cursos'), false);
+});
+
+test('matchServiceFromText matches longest/exact service ignoring accents', () => {
+  const list = ['Corte Social', 'Degradê', 'Barba', 'Corte + Barba'];
+  assert.equal(matchServiceFromText('degrade', list), 'Degradê');
+  assert.equal(matchServiceFromText('quero corte + barba', list), 'Corte + Barba');
+  assert.equal(matchServiceFromText('social', list), 'Corte Social');
+  assert.equal(matchServiceFromText('qualquer outra coisa', list), null);
+});
+
+test('matchDateFromText matches hoje, amanhã, DD/MM, and weekdays', () => {
+  const days = [
+    { dateKey: '2026-12-23', labelBr: '23/12/2026', weekdayShort: 'Qua', relativeTag: 'Hoje' },
+    { dateKey: '2026-12-24', labelBr: '24/12/2026', weekdayShort: 'Qui', relativeTag: 'Amanhã' },
+    { dateKey: '2026-12-25', labelBr: '25/12/2026', weekdayShort: 'Sex', relativeTag: null },
+  ];
+  assert.equal(matchDateFromText('hoje', days)?.dateKey, '2026-12-23');
+  assert.equal(matchDateFromText('amanhã', days)?.dateKey, '2026-12-24');
+  assert.equal(matchDateFromText('dia 25/12', days)?.dateKey, '2026-12-25');
+  assert.equal(matchDateFromText('sexta', days)?.dateKey, '2026-12-25');
 });

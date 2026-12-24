@@ -1,10 +1,29 @@
-import { type FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND, buildWhatsAppUrl } from '../data/siteData';
+import {
+  createAppointment,
+  getDefaultServiceItems,
+  subscribeDaySchedule,
+  subscribeServices,
+} from '../services/bookingService';
+import type { BarberService } from '../types/booking';
 import {
   QUICK_CHIPS,
   generateAssistantReply,
+  isBookingIntent,
+  matchDateFromText,
+  matchServiceFromText,
   type AssistantAction,
 } from '../utils/assistantEngine';
+import {
+  buildBookingWhatsAppUrl,
+  formatBrazilianPhone,
+  formatDateBr,
+  getSelectableSlotsForClient,
+  getUpcomingBusinessDays,
+  normalizeTimeInput,
+  type BusinessDayOption,
+} from '../utils/bookingUtils';
 import type { BusinessStatus } from '../utils/businessHours';
 import {
   BarberChatIcon,
@@ -23,11 +42,29 @@ interface ChatMessage {
   action?: AssistantAction;
 }
 
+type BookingStep = 'idle' | 'service' | 'date' | 'time' | 'name' | 'phone' | 'saving' | 'done';
+
+interface BookingDraft {
+  serviceName: string;
+  date: string;
+  time: string;
+  clientName: string;
+  clientPhone: string;
+}
+
 interface FloatingAssistantAndWhatsAppProps {
   status: BusinessStatus;
 }
 
-const CLOSE_UNMOUNT_MS = 160;
+const CLOSE_UNMOUNT_MS = 150;
+
+const EMPTY_DRAFT: BookingDraft = {
+  serviceName: '',
+  date: '',
+  time: '',
+  clientName: '',
+  clientPhone: '',
+};
 
 function ActionIcon({ variant }: { variant: AssistantAction['variant'] }) {
   switch (variant) {
@@ -48,9 +85,9 @@ const ChatMessageBubble = memo(function ChatMessageBubble({ msg }: { msg: ChatMe
       className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
     >
       <div
-        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-line tabular-nums ${
+        className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-line tabular-nums ${
           msg.sender === 'user'
-            ? 'rounded-br-sm bg-[#D4A853] text-[#14100C] font-medium'
+            ? 'rounded-br-sm bg-[#D4A853] font-medium text-[#14100C]'
             : 'rounded-bl-sm border border-[#D4A853]/[0.14] bg-[#16120E] text-[#F8F5EF]'
         }`}
       >
@@ -80,13 +117,59 @@ export function FloatingAssistantAndWhatsApp({ status }: FloatingAssistantAndWha
     {
       id: 1,
       sender: 'assistant',
-      text: `Olá! Sou o atendimento da ${BRAND.name}. Posso te ajudar com valores dos cursos, grade de 30 horas, parcelamento no cartão ou localização em Jardim Jordão.`,
+      text: `Olá! Sou o atendimento da ${BRAND.name}. Posso agendar seu corte agora ou tirar dúvidas sobre os cursos, valores, horários e localização em Jardim Jordão.`,
     },
   ]);
+
+  // Guided Booking Flow State (real-time Firestore sync)
+  const [bookingStep, setBookingStep] = useState<BookingStep>('idle');
+  const [draft, setDraft] = useState<BookingDraft>(EMPTY_DRAFT);
+  const [services, setServices] = useState<BarberService[]>(() => getDefaultServiceItems());
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const nextIdRef = useRef(2);
+
+  const activeServices = useMemo(
+    () => services.filter((s) => s.active),
+    [services]
+  );
+
+  const upcomingDays = useMemo<BusinessDayOption[]>(
+    () => getUpcomingBusinessDays(6),
+    // Refresh dates each time the chat panel opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOpen]
+  );
+
+  const appendMessages = useCallback((items: Omit<ChatMessage, 'id'>[]) => {
+    setMessages((prev) => [
+      ...prev,
+      ...items.map((item) => ({
+        ...item,
+        id: nextIdRef.current++,
+      })),
+    ]);
+  }, []);
+
+  // Load real-time active services from Firestore while chat is open
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribeServices((items) => setServices(items));
+  }, [isOpen]);
+
+  // Real-time available slots listener while choosing time for a specific date
+  useEffect(() => {
+    if (!isOpen || bookingStep !== 'time' || !draft.date) return;
+    setLoadingSlots(true);
+    return subscribeDaySchedule(draft.date, (daySchedule) => {
+      const freeSlots = getSelectableSlotsForClient(daySchedule);
+      setAvailableSlots(freeSlots);
+      setLoadingSlots(false);
+    });
+  }, [isOpen, bookingStep, draft.date]);
 
   const openPanel = useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -122,16 +205,20 @@ export function FloatingAssistantAndWhatsApp({ status }: FloatingAssistantAndWha
     };
   }, []);
 
+  // Smooth auto-scroll on new messages, step changes, or slot updates
   useEffect(() => {
     if (!isOpen) return;
     const container = scrollContainerRef.current;
     if (container) {
-      container.scrollTo({
-        top: container.scrollHeight,
-        behavior: 'smooth',
+      const raf = window.requestAnimationFrame(() => {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth',
+        });
       });
+      return () => window.cancelAnimationFrame(raf);
     }
-  }, [messages, isOpen]);
+  }, [messages, bookingStep, availableSlots, loadingSlots, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -142,29 +229,289 @@ export function FloatingAssistantAndWhatsApp({ status }: FloatingAssistantAndWha
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, closePanel]);
 
+  // Booking Flow Actions
+  const startBookingFlow = useCallback(
+    (userTriggerText?: string) => {
+      setDraft(EMPTY_DRAFT);
+      setAvailableSlots([]);
+      setBookingStep('service');
+      const nextMsgs: Omit<ChatMessage, 'id'>[] = [];
+      if (userTriggerText) {
+        nextMsgs.push({ sender: 'user', text: userTriggerText });
+      }
+      nextMsgs.push({
+        sender: 'assistant',
+        text: 'Perfeito! Vamos agendar seu corte na hora. Qual serviço você deseja?',
+      });
+      appendMessages(nextMsgs);
+    },
+    [appendMessages]
+  );
+
+  const cancelBookingFlow = useCallback(() => {
+    setBookingStep('idle');
+    setDraft(EMPTY_DRAFT);
+    setAvailableSlots([]);
+    appendMessages([
+      { sender: 'user', text: 'Cancelar agendamento' },
+      {
+        sender: 'assistant',
+        text: 'Tudo bem, cancelei o agendamento. Como posso te ajudar agora?',
+      },
+    ]);
+  }, [appendMessages]);
+
+  const handleResetToMenu = useCallback(() => {
+    setBookingStep('idle');
+    setDraft(EMPTY_DRAFT);
+    setAvailableSlots([]);
+  }, []);
+
+  const handleSelectService = useCallback(
+    (serviceName: string) => {
+      setDraft((prev) => ({ ...prev, serviceName }));
+      setBookingStep('date');
+      appendMessages([
+        { sender: 'user', text: serviceName },
+        {
+          sender: 'assistant',
+          text: `Ótima escolha: ${serviceName}. Qual dia você prefere? (Atendemos de Seg a Sáb)`,
+        },
+      ]);
+    },
+    [appendMessages]
+  );
+
+  const handleSelectDate = useCallback(
+    (day: BusinessDayOption) => {
+      setDraft((prev) => ({ ...prev, date: day.dateKey, time: '' }));
+      setAvailableSlots([]);
+      setLoadingSlots(true);
+      setBookingStep('time');
+      const label = day.relativeTag
+        ? `${day.relativeTag} (${day.labelBr})`
+        : `${day.labelBr} (${day.weekdayShort})`;
+      appendMessages([
+        { sender: 'user', text: label },
+        {
+          sender: 'assistant',
+          text: `Consultando horários livres para ${day.labelBr}. Escolha um horário abaixo:`,
+        },
+      ]);
+    },
+    [appendMessages]
+  );
+
+  const handleSelectTime = useCallback(
+    (timeStr: string) => {
+      setDraft((prev) => ({ ...prev, time: timeStr }));
+      setBookingStep('name');
+      appendMessages([
+        { sender: 'user', text: timeStr },
+        {
+          sender: 'assistant',
+          text: 'Show! Agora digite seu nome completo para registrar o agendamento.',
+        },
+      ]);
+    },
+    [appendMessages]
+  );
+
+  const finalizeBooking = useCallback(
+    async (finalPhone: string, userLabel: string) => {
+      const currentDraft: BookingDraft = {
+        ...draft,
+        clientPhone: finalPhone,
+      };
+      setDraft(currentDraft);
+      setBookingStep('saving');
+
+      const waHref = buildBookingWhatsAppUrl({
+        clientName: currentDraft.clientName,
+        clientPhone: currentDraft.clientPhone,
+        serviceName: currentDraft.serviceName,
+        date: currentDraft.date,
+        time: currentDraft.time,
+        notes: 'Solicitado pelo Atendimento Maciano no site',
+      });
+
+      const summaryLines = [
+        `• Nome: ${currentDraft.clientName}`,
+        `• Corte: ${currentDraft.serviceName}`,
+        `• Data: ${formatDateBr(currentDraft.date)}`,
+        `• Horário: ${currentDraft.time}`,
+      ];
+      if (currentDraft.clientPhone) {
+        summaryLines.push(`• WhatsApp: ${currentDraft.clientPhone}`);
+      }
+
+      try {
+        await createAppointment({
+          clientName: currentDraft.clientName,
+          clientPhone: currentDraft.clientPhone,
+          serviceName: currentDraft.serviceName,
+          date: currentDraft.date,
+          time: currentDraft.time,
+          notes: 'Solicitado pelo Atendimento Maciano no site',
+          status: 'pending',
+          source: 'client',
+        });
+
+        setBookingStep('done');
+        appendMessages([
+          { sender: 'user', text: userLabel },
+          {
+            sender: 'assistant',
+            text: `Solicitação registrada como Pendente na agenda!\n\n${summaryLines.join('\n')}\n\nToque abaixo para confirmar com ${BRAND.instructor} no WhatsApp:`,
+            action: {
+              label: 'Confirmar no WhatsApp',
+              href: waHref,
+              variant: 'whatsapp',
+            },
+          },
+        ]);
+      } catch {
+        setBookingStep('done');
+        appendMessages([
+          { sender: 'user', text: userLabel },
+          {
+            sender: 'assistant',
+            text: `Não consegui gravar automaticamente agora, mas já preparei seu resumo!\n\n${summaryLines.join('\n')}\n\nEnvie direto no WhatsApp para confirmar:`,
+            action: {
+              label: 'Confirmar no WhatsApp',
+              href: waHref,
+              variant: 'whatsapp',
+            },
+          },
+        ]);
+      }
+    },
+    [draft, appendMessages]
+  );
+
   const sendQuery = useCallback(
     (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed) return;
+      setInputValue('');
 
-      const userMsg: ChatMessage = {
-        id: nextIdRef.current++,
-        sender: 'user',
-        text: trimmed,
-      };
+      if (bookingStep === 'saving') return;
+
+      // Active guided booking steps handle typed input directly
+      if (bookingStep === 'service') {
+        const matched = matchServiceFromText(
+          trimmed,
+          activeServices.map((s) => s.name)
+        );
+        if (matched) {
+          handleSelectService(matched);
+        } else {
+          appendMessages([
+            { sender: 'user', text: trimmed },
+            {
+              sender: 'assistant',
+              text: 'Não encontrei esse serviço exato. Toque em uma das opções abaixo ou digite o nome de um corte:',
+            },
+          ]);
+        }
+        return;
+      }
+
+      if (bookingStep === 'date') {
+        const matchedDay = matchDateFromText(trimmed, upcomingDays);
+        if (matchedDay) {
+          handleSelectDate(matchedDay);
+        } else {
+          appendMessages([
+            { sender: 'user', text: trimmed },
+            {
+              sender: 'assistant',
+              text: 'Escolha um dos dias disponíveis abaixo (Seg a Sáb):',
+            },
+          ]);
+        }
+        return;
+      }
+
+      if (bookingStep === 'time') {
+        const normalized = normalizeTimeInput(trimmed);
+        if (normalized && availableSlots.includes(normalized)) {
+          handleSelectTime(normalized);
+        } else {
+          appendMessages([
+            { sender: 'user', text: trimmed },
+            {
+              sender: 'assistant',
+              text:
+                availableSlots.length > 0
+                  ? 'Esse horário não está livre nessa data. Toque em um dos horários disponíveis abaixo:'
+                  : 'Não há horários livres nesta data. Escolha outro dia abaixo:',
+            },
+          ]);
+        }
+        return;
+      }
+
+      if (bookingStep === 'name') {
+        if (trimmed.length < 2) {
+          appendMessages([
+            { sender: 'user', text: trimmed },
+            {
+              sender: 'assistant',
+              text: 'Por favor, digite seu nome completo (mínimo 2 letras).',
+            },
+          ]);
+          return;
+        }
+        setDraft((prev) => ({ ...prev, clientName: trimmed.slice(0, 100) }));
+        setBookingStep('phone');
+        appendMessages([
+          { sender: 'user', text: trimmed },
+          {
+            sender: 'assistant',
+            text: 'Qual seu WhatsApp ou telefone para contato? (Se preferir, toque em "Pular")',
+          },
+        ]);
+        return;
+      }
+
+      if (bookingStep === 'phone') {
+        const formatted = formatBrazilianPhone(trimmed);
+        const valueToSave = formatted.length >= 8 ? formatted : trimmed.slice(0, 25);
+        void finalizeBooking(valueToSave, valueToSave);
+        return;
+      }
+
+      // Trigger booking flow from chip or natural booking intent
+      if (isBookingIntent(trimmed)) {
+        startBookingFlow(trimmed);
+        return;
+      }
+
+      // Reset done state on a fresh regular question
+      if (bookingStep === 'done') {
+        setBookingStep('idle');
+      }
 
       const reply = generateAssistantReply(trimmed, status);
-      const botMsg: ChatMessage = {
-        id: nextIdRef.current++,
-        sender: 'assistant',
-        text: reply.text,
-        action: reply.action,
-      };
-
-      setMessages((prev) => [...prev, userMsg, botMsg]);
-      setInputValue('');
+      appendMessages([
+        { sender: 'user', text: trimmed },
+        { sender: 'assistant', text: reply.text, action: reply.action },
+      ]);
     },
-    [status]
+    [
+      bookingStep,
+      activeServices,
+      upcomingDays,
+      availableSlots,
+      status,
+      handleSelectService,
+      handleSelectDate,
+      handleSelectTime,
+      finalizeBooking,
+      startBookingFlow,
+      appendMessages,
+    ]
   );
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -172,129 +519,287 @@ export function FloatingAssistantAndWhatsApp({ status }: FloatingAssistantAndWha
     sendQuery(inputValue);
   };
 
+  const isInActiveBooking =
+    bookingStep === 'service' ||
+    bookingStep === 'date' ||
+    bookingStep === 'time' ||
+    bookingStep === 'name' ||
+    bookingStep === 'phone';
+
+  const inputPlaceholder =
+    bookingStep === 'name'
+      ? 'Digite seu nome completo...'
+      : bookingStep === 'phone'
+        ? '(81) 99999-9999 ou Pular'
+        : bookingStep === 'service'
+          ? 'Digite ou toque no corte...'
+          : bookingStep === 'date'
+            ? 'Escolha uma data acima...'
+            : bookingStep === 'time'
+              ? 'Ex.: 14:30 ou toque acima...'
+              : 'Agende seu corte ou tire dúvidas...';
+
   const whatsappFloatingHref = buildWhatsAppUrl(
     'Olá Adriano! Vim pelo site da Barbearia Maciano e quero saber mais sobre os cursos de barbeiro.'
   );
 
   return (
     <>
-      {/* Modal / Bottom-Sheet Container (z-[60]) — separated sibling backdrop & opaque card */}
+      {/* Compact Floating AI Widget (mobile & desktop) anchored above WhatsApp — no backdrop, no bottom-sheet */}
       {isRendered && (
-        <div
-          className={`fixed inset-0 z-[60] ${
-            isOpen ? 'pointer-events-auto sm:pointer-events-none' : 'pointer-events-none'
+        <aside
+          role="dialog"
+          aria-label="Atendimento virtual da Barbearia Maciano"
+          data-testid="assistant-panel"
+          data-state={visualState}
+          className={`fixed right-3 sm:right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[60] flex max-h-[min(390px,calc(100dvh-10.5rem))] w-[min(86vw,325px)] sm:w-[330px] flex-col overflow-hidden rounded-[24px] border border-[#D4A853]/30 bg-[#1B1612] shadow-2xl shadow-black/70 origin-bottom-right transition-[transform,opacity] duration-150 ease-out motion-reduce:transition-none ${
+            visualState === 'open'
+              ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
+              : 'pointer-events-none translate-y-2 scale-[0.95] opacity-0'
           }`}
         >
-          {/* Mobile Solid Translucent Backdrop (no heavy blur, fades independently in 130ms) */}
-          <div
-            onClick={closePanel}
-            data-state={visualState}
-            aria-hidden="true"
-            className={`modal-backdrop fixed inset-0 bg-[#0B0907]/75 sm:hidden ${
-              visualState === 'open' ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-
-          {/* Mobile: Opaque Bottom-Sheet (slides down 100%) | Desktop: Compact Floating Panel */}
-          <aside
-            role="dialog"
-            aria-label="Atendimento virtual da Barbearia Maciano"
-            data-testid="assistant-panel"
-            data-state={visualState}
-            style={{
-              paddingBottom: 'env(safe-area-inset-bottom)',
-            }}
-            className={`modal-sheet-card pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(78dvh,500px)] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-x border-[#D4A853]/30 bg-[#1B1612] shadow-2xl shadow-black/70 sm:inset-x-auto sm:right-5 sm:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:max-h-[min(410px,calc(100dvh-10.5rem))] sm:w-[335px] sm:rounded-[24px] sm:border sm:pb-0 sm:origin-bottom-right ${
-              visualState === 'open'
-                ? 'translate-y-0 opacity-100 sm:scale-100'
-                : 'translate-y-full opacity-100 sm:translate-y-0 sm:scale-[0.98] sm:opacity-0'
-            }`}
-          >
-            {/* Mobile drag handle indicator */}
-            <div className="flex shrink-0 justify-center bg-[#221C16] pt-2 pb-0.5 sm:hidden" aria-hidden="true">
-              <span className="h-1 w-10 rounded-full bg-[#D4A853]/30" />
-            </div>
-
-            {/* Fixed Compact Header (shrink-0) */}
-            <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-[#D4A853]/[0.14] bg-[#221C16] px-4 py-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D4A853]/55 bg-[#1B1612] text-[#D4A853]">
-                  <BarberChatIcon className="h-[18px] w-[18px]" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold leading-tight text-[#F8F5EF]">
-                    Atendimento Maciano
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-tight text-[#A89E90] tabular-nums">
-                    {status.compactLabel} · {status.nextTransitionLabel}
-                  </p>
-                </div>
+          {/* Compact Fixed Header */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#D4A853]/[0.14] bg-[#221C16] px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D4A853]/55 bg-[#1B1612] text-[#D4A853]">
+                <BarberChatIcon className="h-[17px] w-[17px]" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold leading-tight text-[#F8F5EF]">
+                  Atendimento Maciano
+                </p>
+                <p className="mt-0.5 text-[10.5px] leading-tight text-[#A89E90] tabular-nums">
+                  {status.compactLabel} · {status.nextTransitionLabel}
+                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={closePanel}
-                aria-label="Fechar atendimento virtual"
-                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4A853]/[0.16] bg-[#1B1612] text-[#A89E90] transition-[transform,border-color,color] duration-150 hover:border-[#D4A853]/60 hover:text-[#F8F5EF] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
-              >
-                <CloseIcon className="h-4 w-4" />
-              </button>
             </div>
 
-            {/* Single Scrollable Messages Area (overscroll-contain prevents scroll-trap) */}
-            <div
-              ref={scrollContainerRef}
-              className="chat-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2.5"
+            <button
+              type="button"
+              onClick={closePanel}
+              aria-label="Fechar atendimento virtual"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#D4A853]/[0.16] bg-[#1B1612] text-[#A89E90] transition-[transform,border-color,color] duration-150 hover:border-[#D4A853]/60 hover:text-[#F8F5EF] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
             >
-              {messages.map((msg) => (
-                <ChatMessageBubble key={msg.id} msg={msg} />
-              ))}
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-              {/* 4 Quick Chips in symmetric 2x2 grid INSIDE scrollable container */}
+          {/* Single Scrollable Messages + Interactive Booking Choices Area */}
+          <div
+            ref={scrollContainerRef}
+            className="chat-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2.5 px-3.5 py-3"
+          >
+            {messages.map((msg) => (
+              <ChatMessageBubble key={msg.id} msg={msg} />
+            ))}
+
+            {/* IDLE: 4 Initial Quick Chips in 2x2 grid */}
+            {bookingStep === 'idle' && (
               <div
-                className="grid grid-cols-2 gap-1.5 w-full pt-1"
+                className="grid w-full grid-cols-2 gap-1.5 pt-1"
                 aria-label="Perguntas rápidas"
               >
-                {QUICK_CHIPS.map((chip) => (
+                {QUICK_CHIPS.map((chip) => {
+                  const isBookingChip = chip === 'Agendar Corte';
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() =>
+                        isBookingChip ? startBookingFlow(chip) : sendQuery(chip)
+                      }
+                      className={`min-h-[32px] min-w-0 cursor-pointer touch-manipulation overflow-hidden rounded-xl border px-2.5 py-1.5 text-center text-[11px] font-medium leading-tight whitespace-nowrap text-ellipsis transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#D4A853] ${
+                        isBookingChip
+                          ? 'border-[#D4A853]/60 bg-[#D4A853]/15 text-[#E8C87A] hover:bg-[#D4A853]/25'
+                          : 'border-[#D4A853]/25 bg-[#221C16] text-[#F8F5EF] hover:border-[#D4A853]/75 hover:bg-[#2A221B]'
+                      }`}
+                    >
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* STEP 1: Service Selection Chips (from Firestore) */}
+            {bookingStep === 'service' && (
+              <div
+                className="flex flex-wrap gap-1.5 pt-1"
+                aria-label="Escolha o corte ou serviço"
+              >
+                {activeServices.map((svc) => (
                   <button
-                    key={chip}
+                    key={svc.id}
                     type="button"
-                    onClick={() => sendQuery(chip)}
-                    className="min-h-[38px] cursor-pointer rounded-xl border border-[#D4A853]/25 bg-[#221C16] px-2.5 py-1.5 text-center text-[11.5px] font-medium text-[#F8F5EF] whitespace-nowrap overflow-hidden text-ellipsis transition-[transform,border-color,background-color] duration-150 hover:border-[#D4A853]/75 hover:bg-[#2A221B] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#D4A853]"
+                    onClick={() => handleSelectService(svc.name)}
+                    className="min-h-[32px] cursor-pointer touch-manipulation rounded-xl border border-[#D4A853]/30 bg-[#221C16] px-2.5 py-1.5 text-[11px] font-medium text-[#F8F5EF] transition-[transform,border-color,background-color] duration-150 hover:border-[#D4A853] hover:bg-[#2A221B] active:scale-[0.97]"
                   >
-                    {chip}
+                    {svc.name}
                   </button>
                 ))}
               </div>
-            </div>
+            )}
 
-            {/* Fixed Bottom Input Bar (shrink-0, text-base sm:text-sm avoids iPhone Safari zoom) */}
-            <form
-              onSubmit={handleSubmit}
-              className="flex shrink-0 items-center gap-2 border-t border-[#D4A853]/[0.14] bg-[#16120E] px-3 py-2.5"
-            >
-              <label htmlFor="assistant-chat-input" className="sr-only">
-                Digite sua dúvida sobre os cursos
-              </label>
-              <input
-                id="assistant-chat-input"
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Pergunte sobre cursos, valores..."
-                autoComplete="off"
-                className="min-w-0 flex-1 min-h-[44px] sm:min-h-[40px] rounded-xl border border-[#D4A853]/[0.18] bg-[#120F0C] px-3 py-2 text-base sm:text-sm text-[#F8F5EF] placeholder:text-[#A89E90]/65 transition-colors duration-150 focus:border-[#D4A853] focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Enviar mensagem"
-                className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#D4A853] text-[#14100C] transition-[transform,background-color] duration-150 hover:bg-[#E0B866] active:scale-[0.96] active:bg-[#C2953E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
+            {/* STEP 2: Upcoming Business Days (Mon–Sat, America/Sao_Paulo, DD/MM/YYYY) */}
+            {bookingStep === 'date' && (
+              <div
+                className="grid w-full grid-cols-2 gap-1.5 pt-1"
+                aria-label="Escolha a data"
               >
-                <SendArrowIcon className="h-4 w-4" />
-              </button>
-            </form>
-          </aside>
-        </div>
+                {upcomingDays.map((day) => {
+                  const primary = day.relativeTag
+                    ? `${day.relativeTag} · ${day.labelBr.slice(0, 5)}`
+                    : `${day.labelBr.slice(0, 5)} (${day.weekdayShort})`;
+                  return (
+                    <button
+                      key={day.dateKey}
+                      type="button"
+                      onClick={() => handleSelectDate(day)}
+                      className="min-h-[34px] min-w-0 cursor-pointer touch-manipulation rounded-xl border border-[#D4A853]/30 bg-[#221C16] px-2.5 py-1.5 text-center text-[11px] font-medium whitespace-nowrap text-[#F8F5EF] tabular-nums transition-[transform,border-color,background-color] duration-150 hover:border-[#D4A853] hover:bg-[#2A221B] active:scale-[0.97]"
+                    >
+                      {primary}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* STEP 3: Real-Time Available Time Slots (grid-cols-3, tabular-nums, no truncate) */}
+            {bookingStep === 'time' && (
+              <div className="space-y-2 pt-1">
+                {loadingSlots ? (
+                  <p className="px-1 text-[11.5px] text-[#A89E90]">
+                    Carregando horários livres...
+                  </p>
+                ) : availableSlots.length > 0 ? (
+                  <div
+                    className="grid w-full grid-cols-3 gap-1.5"
+                    aria-label="Horários disponíveis"
+                  >
+                    {availableSlots.map((slot) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => handleSelectTime(slot)}
+                        className="min-h-[34px] min-w-0 cursor-pointer touch-manipulation rounded-xl border border-[#D4A853]/30 bg-[#221C16] px-2 py-1.5 text-center text-[12px] font-semibold whitespace-nowrap text-[#F8F5EF] tabular-nums transition-[transform,border-color,background-color,color] duration-150 hover:border-[#D4A853] hover:bg-[#D4A853] hover:text-[#14100C] active:scale-[0.97]"
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-[#D4A853]/20 bg-[#16120E] p-2.5 text-[11.5px] text-[#A89E90]">
+                    <p>Não há horários livres em {formatDateBr(draft.date)}.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookingStep('date');
+                        setAvailableSlots([]);
+                        appendMessages([
+                          {
+                            sender: 'assistant',
+                            text: 'Sem problemas! Escolha outra data abaixo:',
+                          },
+                        ]);
+                      }}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-lg border border-[#D4A853]/45 bg-[#221C16] px-3 py-1 text-[11px] font-semibold text-[#D4A853] hover:bg-[#2A221B]"
+                    >
+                      Escolher outra data
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 5: Optional Skip Button for Phone */}
+            {bookingStep === 'phone' && (
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => void finalizeBooking('', 'Pular telefone')}
+                  className="inline-flex min-h-[32px] cursor-pointer touch-manipulation items-center justify-center rounded-xl border border-[#D4A853]/35 bg-[#221C16] px-3 py-1 text-[11px] font-medium text-[#F8F5EF] hover:border-[#D4A853] active:scale-[0.97]"
+                >
+                  Pular
+                </button>
+              </div>
+            )}
+
+            {/* SAVING INDICATOR */}
+            {bookingStep === 'saving' && (
+              <p className="px-1 text-[11.5px] text-[#D4A853]">
+                Registrando sua solicitação na agenda...
+              </p>
+            )}
+
+            {/* Discreet Cancel Button always visible during active booking flow */}
+            {isInActiveBooking && (
+              <div className="pt-0.5">
+                <button
+                  type="button"
+                  onClick={cancelBookingFlow}
+                  className="cursor-pointer text-[11px] font-medium text-[#A89E90] underline underline-offset-2 transition-colors duration-150 hover:text-rose-300"
+                >
+                  Cancelar agendamento
+                </button>
+              </div>
+            )}
+
+            {/* DONE: Quick actions to start a new booking or return to menu */}
+            {bookingStep === 'done' && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => startBookingFlow('Novo agendamento')}
+                  className="inline-flex min-h-[32px] cursor-pointer touch-manipulation items-center justify-center rounded-xl border border-[#D4A853]/35 bg-[#221C16] px-2.5 py-1 text-[11px] font-medium text-[#E8C87A] hover:border-[#D4A853] active:scale-[0.97]"
+                >
+                  Novo agendamento
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetToMenu}
+                  className="inline-flex min-h-[32px] cursor-pointer touch-manipulation items-center justify-center rounded-xl border border-white/[0.12] bg-[#16120E] px-2.5 py-1 text-[11px] font-medium text-[#A89E90] hover:text-[#F8F5EF] active:scale-[0.97]"
+                >
+                  Voltar ao menu
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Fixed Bottom Input Bar (16px on mobile to prevent iPhone Safari zoom) */}
+          <form
+            onSubmit={handleSubmit}
+            className="flex shrink-0 items-center gap-2 border-t border-[#D4A853]/[0.14] bg-[#16120E] px-3 py-2"
+          >
+            <label htmlFor="assistant-chat-input" className="sr-only">
+              {inputPlaceholder}
+            </label>
+            <input
+              id="assistant-chat-input"
+              type={bookingStep === 'phone' ? 'tel' : 'text'}
+              inputMode={bookingStep === 'phone' ? 'tel' : 'text'}
+              value={inputValue}
+              onChange={(e) =>
+                setInputValue(
+                  bookingStep === 'phone'
+                    ? formatBrazilianPhone(e.target.value)
+                    : e.target.value
+                )
+              }
+              disabled={bookingStep === 'saving'}
+              placeholder={inputPlaceholder}
+              autoComplete="off"
+              className="min-h-[36px] min-w-0 flex-1 rounded-xl border border-[#D4A853]/[0.18] bg-[#120F0C] px-3 py-1.5 text-[16px] text-[#F8F5EF] placeholder:text-[#A89E90]/65 transition-colors duration-150 focus:border-[#D4A853] focus:outline-none disabled:opacity-50 sm:text-[13px]"
+            />
+            <button
+              type="submit"
+              disabled={bookingStep === 'saving'}
+              aria-label="Enviar mensagem"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-xl bg-[#D4A853] text-[#14100C] transition-[transform,background-color] duration-150 hover:bg-[#E0B866] active:scale-[0.96] active:bg-[#C2953E] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
+            >
+              <SendArrowIcon className="h-4 w-4" />
+            </button>
+          </form>
+        </aside>
       )}
 
       {/* Vertical Bottom-Right Floating Stack (z-50: AI Assistant above WhatsApp) */}

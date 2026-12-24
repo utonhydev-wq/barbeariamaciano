@@ -17,6 +17,7 @@ export const BRAND = {
   googleReviewUrl:
     'https://search.google.com/local/writereview?placeid=ChIJKc98wOXhqgcREF0loPdoa8w',
   logoSrc: '/assets/aistudio/Screenshot_20261130-231521_ChatGPT_ce50b38c.png',
+  videoPosterSrc: '/video-poster.jpg',
   videoSrc:
     '/assets/aistudio/barbearia_maciano2002_1795473096_4037042884745094475_45103824127_ebd2dd03.mp4',
 } as const;

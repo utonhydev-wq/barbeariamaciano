@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized barber administrator identity record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "BarberService": {
+      "title": "BarberService",
+      "description": "Cut or grooming service offered by Barbearia Maciano.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the cut or service."
+        },
+        "order": {
+          "type": "number",
+          "description": "Display sort order."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the service is visible to clients."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": ["name", "order", "active", "createdAt", "updatedAt"]
+    },
+    "DaySchedule": {
+      "title": "DaySchedule",
+      "description": "Non-PII public slot availability for a given calendar day (YYYY-MM-DD).",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "ISO date key YYYY-MM-DD in America/Sao_Paulo."
+        },
+        "openSlots": {
+          "type": "array",
+          "description": "Available HH:MM time slots open for client requests (max 40)."
+        },
+        "blockedSlots": {
+          "type": "array",
+          "description": "Occupied or barber-blocked HH:MM time slots (max 40)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last schedule update server timestamp."
+        }
+      },
+      "required": ["date", "openSlots", "blockedSlots", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Private customer booking request or manual barber appointment.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Customer full name (PII)."
+        },
+        "clientPhone": {
+          "type": "string",
+          "maxLength": 25,
+          "description": "Customer WhatsApp/phone number (PII, optional)."
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Chosen cut or service name."
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Appointment date YYYY-MM-DD."
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "minLength": 5,
+          "maxLength": 5,
+          "description": "Appointment time HH:MM."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional customer or barber note."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "completed", "cancelled"],
+          "description": "Current appointment workflow status."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["client", "barber"],
+          "description": "Origin of the appointment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "clientName",
+        "clientPhone",
+        "serviceName",
+        "date",
+        "time",
+        "notes",
+        "status",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role registry readable only by the matching admin user."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/BarberService" },
+      "description": "Publicly readable catalog of cuts and services managed by the barber admin."
+    },
+    "/schedules/{dateKey}": {
+      "schema": { "$ref": "#/entities/DaySchedule" },
+      "description": "Publicly readable per-day slot availability (no PII) managed by the barber admin."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Client booking requests (public create pending-only) and admin-only management (read/update/delete)."
+    }
+  }
+}

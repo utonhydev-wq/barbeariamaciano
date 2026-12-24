@@ -1,12 +1,14 @@
+import { Lock } from 'lucide-react';
 import { BRAND, buildWhatsAppUrl } from '../data/siteData';
 import type { BusinessStatus } from '../utils/businessHours';
 import { GoogleStarIcon, InstagramIcon, MapPinIcon, WhatsAppIcon } from './Icons';
 
 interface LocationAndFooterProps {
   status: BusinessStatus;
+  onOpenBarberArea: () => void;
 }
 
-export function LocationAndFooter({ status }: LocationAndFooterProps) {
+export function LocationAndFooter({ status, onOpenBarberArea }: LocationAndFooterProps) {
   const whatsappDirectHref = buildWhatsAppUrl(
     'Olá Adriano! Vim pelo site da Barbearia Maciano e gostaria de informações sobre os cursos de barbeiro.'
   );
@@ -193,11 +195,21 @@ export function LocationAndFooter({ status }: LocationAndFooterProps) {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col items-center justify-between gap-2 text-center text-xs text-[#A89E90]/85 sm:flex-row sm:text-left tabular-nums">
+          <div className="mt-6 flex flex-col items-center justify-between gap-2.5 text-center text-xs text-[#A89E90]/85 sm:flex-row sm:text-left tabular-nums">
             <p>
               © {new Date().getFullYear()} {BRAND.name}. Todos os direitos reservados.
             </p>
-            <p>Instrutor: {BRAND.instructorFullName} · Jardim Jordão, Jaboatão – PE</p>
+            <div className="flex min-w-0 flex-col items-center gap-2 sm:flex-row sm:gap-4">
+              <p>Instrutor: {BRAND.instructorFullName} · Jardim Jordão, Jaboatão – PE</p>
+              <button
+                type="button"
+                onClick={onOpenBarberArea}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[#A89E90]/70 transition-colors duration-150 hover:text-[#D4A853] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+              >
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Área do Barbeiro</span>
+              </button>
+            </div>
           </div>
         </div>
       </footer>

@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react';
 import { BRAND } from '../data/siteData';
 import type { BusinessStatus } from '../utils/businessHours';
 import { BarberLineArtBackdrop, PlayOutlineIcon } from './Icons';
@@ -5,6 +6,7 @@ import { StatusPill } from './StatusPill';
 
 interface HeroSectionProps {
   status: BusinessStatus;
+  onOpenBooking: () => void;
 }
 
 const INFO_ITEMS = [
@@ -14,7 +16,7 @@ const INFO_ITEMS = [
   'Jardim Jordão, Jaboatão – PE',
 ] as const;
 
-export function HeroSection({ status }: HeroSectionProps) {
+export function HeroSection({ status, onOpenBooking }: HeroSectionProps) {
   return (
     <section
       id="inicio"
@@ -68,8 +70,8 @@ export function HeroSection({ status }: HeroSectionProps) {
           {BRAND.name} — do zero ao seu próprio negócio em 30 horas de formação.
         </p>
 
-        {/* Primary & Secondary CTAs visible above the fold */}
-        <div className="mx-auto mt-8 flex max-w-md flex-col items-stretch justify-center gap-3.5 sm:max-w-none sm:flex-row sm:items-center">
+        {/* 1 Primary CTA + 2 Compact Secondary Actions side-by-side on mobile without overflow */}
+        <div className="mx-auto mt-8 flex max-w-md flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
           <a
             href="#cursos"
             className="cta-gold-shimmer flex items-center justify-center gap-2.5 w-full sm:w-auto min-h-[50px] px-7 py-3.5 text-center text-sm sm:text-base font-semibold leading-snug box-border overflow-hidden rounded-xl bg-[#D4A853] text-[#14100C] transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#E0B866] active:scale-[0.98] active:bg-[#C2953E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F5EF]"
@@ -77,13 +79,24 @@ export function HeroSection({ status }: HeroSectionProps) {
             <span className="relative z-10">Quero Me Inscrever</span>
           </a>
 
-          <a
-            href="#apresentacao"
-            className="flex items-center justify-center gap-2.5 w-full sm:w-auto min-h-[50px] px-6 py-3.5 text-center text-sm sm:text-base font-medium leading-snug box-border overflow-hidden rounded-xl border border-[#D4A853]/35 bg-[#1B1612] text-[#F8F5EF] transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853]/75 hover:bg-[#221C16] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
-          >
-            <PlayOutlineIcon className="w-[18px] h-[18px] shrink-0 text-[#D4A853]" />
-            <span>Assistir Apresentação</span>
-          </a>
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3.5">
+            <button
+              type="button"
+              onClick={onOpenBooking}
+              className="flex min-w-0 items-center justify-center gap-1.5 sm:gap-2 min-h-[48px] sm:min-h-[50px] cursor-pointer px-3 sm:px-5 py-3 text-center text-xs sm:text-sm font-medium leading-tight box-border overflow-hidden rounded-xl border border-[#D4A853]/45 bg-[#1B1612] text-[#F8F5EF] transition-[transform,border-color,background-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853] hover:bg-[#221C16] hover:text-[#D4A853] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+            >
+              <CalendarDays className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 text-[#D4A853]" aria-hidden="true" />
+              <span>Agende seu Corte</span>
+            </button>
+
+            <a
+              href="#apresentacao"
+              className="flex min-w-0 items-center justify-center gap-1.5 sm:gap-2 min-h-[48px] sm:min-h-[50px] px-3 sm:px-5 py-3 text-center text-xs sm:text-sm font-medium leading-tight box-border overflow-hidden rounded-xl border border-[#D4A853]/30 bg-[#1B1612] text-[#F8F5EF] transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#D4A853]/75 hover:bg-[#221C16] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A853]"
+            >
+              <PlayOutlineIcon className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 text-[#D4A853]" />
+              <span>Assistir Vídeo</span>
+            </a>
+          </div>
         </div>
 
         {/* Compact Real Info Strip */}
@@ -92,7 +105,7 @@ export function HeroSection({ status }: HeroSectionProps) {
             {INFO_ITEMS.map((item, idx) => (
               <li
                 key={item}
-                className="flex items-center justify-center gap-2.5 whitespace-nowrap tabular-nums"
+                className="flex min-w-0 items-center justify-center gap-2.5 sm:whitespace-nowrap tabular-nums"
               >
                 {idx > 0 && (
                   <span

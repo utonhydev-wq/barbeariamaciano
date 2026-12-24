@@ -70,7 +70,7 @@ export function CoursesSection() {
                   </div>
 
                   {/* Course Title & Price (aligned cleanly across all 4 cards) */}
-                  <h3 className="font-display mt-3 text-[1.4rem] xl:text-[1.32rem] leading-tight font-bold text-[#F8F5EF] whitespace-nowrap">
+                  <h3 className="font-display mt-3 text-[1.4rem] xl:text-[1.32rem] leading-tight font-bold text-[#F8F5EF] sm:whitespace-nowrap">
                     {course.name}
                   </h3>
 

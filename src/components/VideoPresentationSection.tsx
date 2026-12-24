@@ -1,10 +1,16 @@
 import { type ChangeEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND, buildWhatsAppUrl } from '../data/siteData';
+import {
+  pauseOtherMediaElements,
+  resolveTabVisibilityTransition,
+  resolveViewportVisibilityTransition,
+} from '../utils/videoPlaybackPolicy';
 import { CheckMarkIcon, CornerFlourishes, InstagramIcon, WhatsAppIcon } from './Icons';
 
 const PLAYBACK_SPEEDS = [1, 2, 3] as const;
 type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 const CONTROLS_HIDE_DELAY_MS = 1500;
+const VIEWPORT_VISIBILITY_THRESHOLD = 0.35;
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -37,7 +43,12 @@ export function VideoPresentationSection() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hideTimerRef = useRef<number | null>(null);
   const isScrubbingRef = useRef(false);
+  const hasLoadedSrcRef = useRef(false);
+  const wasPlayingBeforeHideRef = useRef(false);
+  const isFullscreenRef = useRef(false);
+  const playbackRateRef = useRef<PlaybackSpeed>(1);
 
+  const [hasRequestedPlay, setHasRequestedPlay] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -64,6 +75,14 @@ export function VideoPresentationSection() {
     }
   }, [clearHideTimer]);
 
+  const attachVideoSourceOnDemand = useCallback((video: HTMLVideoElement) => {
+    if (!hasLoadedSrcRef.current) {
+      video.src = BRAND.videoSrc;
+      hasLoadedSrcRef.current = true;
+      setHasRequestedPlay(true);
+    }
+  }, []);
+
   useEffect(() => {
     return () => clearHideTimer();
   }, [clearHideTimer]);
@@ -73,12 +92,19 @@ export function VideoPresentationSection() {
     const syncFullscreen = () => {
       const doc = document as WebkitDoc;
       const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+      isFullscreenRef.current = active;
       setIsFullscreen(active);
     };
 
     const videoEl = videoRef.current;
-    const onWebkitBegin = () => setIsFullscreen(true);
-    const onWebkitEnd = () => setIsFullscreen(false);
+    const onWebkitBegin = () => {
+      isFullscreenRef.current = true;
+      setIsFullscreen(true);
+    };
+    const onWebkitEnd = () => {
+      isFullscreenRef.current = false;
+      setIsFullscreen(false);
+    };
 
     document.addEventListener('fullscreenchange', syncFullscreen);
     document.addEventListener('webkitfullscreenchange', syncFullscreen);
@@ -93,12 +119,89 @@ export function VideoPresentationSection() {
     };
   }, []);
 
+  // Auto-pause when scrolled out of viewport (saves bandwidth/buffering/CPU) & resume only if it was playing
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        const video = videoRef.current;
+        if (!entry || !video) return;
+
+        const decision = resolveViewportVisibilityTransition({
+          isIntersecting: entry.isIntersecting,
+          isCurrentlyPlaying: !video.paused && !video.ended,
+          isEnded: video.ended,
+          wasPlayingBeforeHide: wasPlayingBeforeHideRef.current,
+          isDocumentHidden: document.hidden,
+          isFullscreen: isFullscreenRef.current,
+          hasLoadedSource: hasLoadedSrcRef.current,
+        });
+
+        wasPlayingBeforeHideRef.current = decision.nextWasPlayingBeforeHide;
+
+        if (decision.action === 'pause') {
+          video.pause();
+        } else if (decision.action === 'resume') {
+          pauseOtherMediaElements(document.querySelectorAll('video'), video);
+          video.playbackRate = playbackRateRef.current;
+          const playPromise = video.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(() => {
+              setIsPlaying(false);
+              clearHideTimer();
+              setShowControls(true);
+            });
+          }
+        }
+      },
+      { threshold: VIEWPORT_VISIBILITY_THRESHOLD }
+    );
+
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [clearHideTimer]);
+
+  // Auto-pause when visitor switches browser tab or locks mobile screen
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const video = videoRef.current;
+      if (!video) return;
+
+      const decision = resolveTabVisibilityTransition({
+        isDocumentHidden: document.hidden,
+        isCurrentlyPlaying: !video.paused && !video.ended,
+        isEnded: video.ended,
+      });
+
+      wasPlayingBeforeHideRef.current = decision.nextWasPlayingBeforeHide;
+
+      if (decision.action === 'pause') {
+        video.pause();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   const togglePlayback = () => {
     const video = videoRef.current;
     if (!video) return;
 
     if (video.paused || video.ended) {
-      video.playbackRate = playbackRate;
+      wasPlayingBeforeHideRef.current = false;
+      attachVideoSourceOnDemand(video);
+      pauseOtherMediaElements(document.querySelectorAll('video'), video);
+      video.muted = isMuted;
+      video.playbackRate = playbackRateRef.current;
       const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
@@ -108,6 +211,8 @@ export function VideoPresentationSection() {
         });
       }
     } else {
+      // Explicit manual pause — must not auto-resume when scrolling back into view
+      wasPlayingBeforeHideRef.current = false;
       video.pause();
     }
   };
@@ -138,6 +243,7 @@ export function VideoPresentationSection() {
   };
 
   const handleSpeedChange = (speed: PlaybackSpeed) => {
+    playbackRateRef.current = speed;
     setPlaybackRate(speed);
     if (videoRef.current) {
       videoRef.current.playbackRate = speed;
@@ -183,6 +289,7 @@ export function VideoPresentationSection() {
       } else if (container?.webkitRequestFullscreen) {
         container.webkitRequestFullscreen();
       } else if (video?.webkitEnterFullscreen) {
+        attachVideoSourceOnDemand(video);
         video.webkitEnterFullscreen();
       }
     } else if (document.exitFullscreen) {
@@ -234,11 +341,13 @@ export function VideoPresentationSection() {
               >
                 <video
                   ref={videoRef}
-                  src={BRAND.videoSrc}
+                  poster={hasRequestedPlay ? BRAND.videoPosterSrc : undefined}
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   onClick={togglePlayback}
-                  onPlay={() => {
+                  onPlay={(e) => {
+                    wasPlayingBeforeHideRef.current = false;
+                    pauseOtherMediaElements(document.querySelectorAll('video'), e.currentTarget);
                     setIsPlaying(true);
                     resetHideTimer();
                   }}
@@ -248,6 +357,7 @@ export function VideoPresentationSection() {
                     setShowControls(true);
                   }}
                   onEnded={() => {
+                    wasPlayingBeforeHideRef.current = false;
                     setIsPlaying(false);
                     clearHideTimer();
                     setShowControls(true);
@@ -259,7 +369,7 @@ export function VideoPresentationSection() {
                     const vid = e.currentTarget;
                     setDuration(vid.duration || 0);
                     setIsMuted(vid.muted);
-                    vid.playbackRate = playbackRate;
+                    vid.playbackRate = playbackRateRef.current;
                   }}
                   onVolumeChange={(e) => {
                     const vid = e.currentTarget;
@@ -275,6 +385,20 @@ export function VideoPresentationSection() {
                 >
                   Seu navegador não suporta a reprodução de vídeo HTML5.
                 </video>
+
+                {/* Lightweight Lazy Poster Facade — prevents any .mp4 download until visitor clicks Play */}
+                {!hasRequestedPlay && (
+                  <img
+                    src={BRAND.videoPosterSrc}
+                    alt="Capa da apresentação do curso de barbeiro com Adriano Maciano"
+                    loading="lazy"
+                    decoding="async"
+                    onClick={togglePlayback}
+                    className={`absolute inset-0 z-[5] h-full w-full cursor-pointer ${
+                      isFullscreen ? 'object-contain' : 'object-cover'
+                    }`}
+                  />
+                )}
 
                 {/* Top-Right Vertical Controls Stack: Mute/Audio + Fullscreen */}
                 <div

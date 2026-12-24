@@ -1,0 +1,184 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() in [
+            'barbeariamaciano@gmail.com',
+            'utonhy.dev@gmail.com'
+          ]
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidService(data) {
+      return data.keys().hasAll(['name', 'order', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'order', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlotList(slotList) {
+      return slotList is list
+        && slotList.size() <= 40
+        && (slotList.size() == 0 || isValidTimeStr(slotList[0]));
+    }
+
+    function isValidDaySchedule(data, dateKey) {
+      return data.keys().hasAll(['date', 'openSlots', 'blockedSlots', 'updatedAt'])
+        && data.keys().hasOnly(['date', 'openSlots', 'blockedSlots', 'updatedAt'])
+        && isValidDateKey(data.date)
+        && data.date == dateKey
+        && isValidSlotList(data.openSlots)
+        && isValidSlotList(data.blockedSlots)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'clientName',
+          'clientPhone',
+          'serviceName',
+          'date',
+          'time',
+          'notes',
+          'status',
+          'source',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientName',
+          'clientPhone',
+          'serviceName',
+          'date',
+          'time',
+          'notes',
+          'status',
+          'source',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100
+        && data.clientPhone is string && data.clientPhone.size() <= 25
+        && data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 60
+        && isValidDateKey(data.date)
+        && isValidTimeStr(data.time)
+        && data.notes is string && data.notes.size() <= 300
+        && data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+        && data.source in ['client', 'barber']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: admins (Server/Console-managed RBAC) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: services (Public non-PII catalog, Admin write) ---
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+      allow create: if isValidId(serviceId)
+        && isValidService(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(serviceId)
+        && isValidService(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'order', 'active', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // --- Collection: schedules (Public non-PII daily slots, Admin write) ---
+    match /schedules/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+      allow list: if request.query.limit != null && request.query.limit <= 40;
+      allow create: if isValidDateKey(dateKey)
+        && isValidDaySchedule(incoming(), dateKey)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidDateKey(dateKey)
+        && isValidDaySchedule(incoming(), dateKey)
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['openSlots', 'blockedSlots', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidDateKey(dateKey) && isAdmin();
+    }
+
+    // --- Collection: appointments (Strict PII Isolation — public pending create only, Admin full CRUD) ---
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 120;
+      allow create: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().status == 'pending' && incoming().source == 'client') ||
+          isAdmin()
+        );
+      allow update: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().source == existing().source
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientName',
+          'clientPhone',
+          'serviceName',
+          'date',
+          'time',
+          'notes',
+          'status',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+  }
+}

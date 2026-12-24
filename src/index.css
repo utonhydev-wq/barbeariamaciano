@@ -26,8 +26,6 @@
     color: var(--text-primary);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(212, 168, 83, 0.22) transparent;
   }
 
   body {
@@ -46,29 +44,29 @@
     touch-action: manipulation;
   }
 
-  /* Global custom thin scrollbar — no arrows, transparent track, subtle warm brass thumb */
-  *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  /* Global custom thin scrollbar — arrowless WebKit styling (no scrollbar-color override) */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
   }
 
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    background-color: rgba(212, 168, 83, 0.22);
-    border-radius: 9999px;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(212, 168, 83, 0.4);
-  }
-
-  *::-webkit-scrollbar-button {
+  ::-webkit-scrollbar-button {
     display: none;
     width: 0;
     height: 0;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(212, 168, 83, 0.24);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(212, 168, 83, 0.42);
   }
 }
 
@@ -246,11 +244,16 @@
 /* Invisible-at-rest sidebar/drawer scrollbar (reveals smoothly on hover) */
 .sidebar-scroll {
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
   width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .sidebar-scroll::-webkit-scrollbar-track {
@@ -258,23 +261,27 @@
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background-color: transparent;
+  background: transparent;
   border-radius: 9999px;
 }
 
 .sidebar-scroll:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(212, 168, 83, 0.28);
+  background: rgba(212, 168, 83, 0.28);
 }
 
 /* Thin subtle scrollbar inside chat area */
 .chat-scroll {
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(212, 168, 83, 0.22) transparent;
 }
 
 .chat-scroll::-webkit-scrollbar {
   width: 5px;
+}
+
+.chat-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .chat-scroll::-webkit-scrollbar-track {
@@ -282,12 +289,29 @@
 }
 
 .chat-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(212, 168, 83, 0.22);
+  background: rgba(212, 168, 83, 0.24);
   border-radius: 9999px;
 }
 
 .chat-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(212, 168, 83, 0.4);
+  background: rgba(212, 168, 83, 0.42);
+}
+
+/* CustomSelect Portal GPU-only entrance (130ms) */
+@keyframes customSelectIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.custom-select-popover {
+  animation: customSelectIn 130ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* Fast, ghost-free modal/drawer animations (GPU transform + opacity only) */
@@ -344,7 +368,9 @@
   }
 
   .modal-backdrop,
-  .modal-sheet-card {
+  .modal-sheet-card,
+  .custom-select-popover {
     transition: none !important;
+    animation: none !important;
   }
 }

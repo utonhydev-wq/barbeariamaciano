@@ -1,0 +1,27 @@
+{
+  "id": "/?area=barbeiro",
+  "name": "Barbearia Maciano — Área do Barbeiro",
+  "short_name": "Maciano Admin",
+  "description": "Painel administrativo de horários, agendamentos e cortes da Barbearia Maciano.",
+  "start_url": "/?area=barbeiro",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12100E",
+  "theme_color": "#12100E",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

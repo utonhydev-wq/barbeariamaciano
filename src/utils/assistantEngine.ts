@@ -1,4 +1,5 @@
 import { BRAND, buildWhatsAppUrl } from '../data/siteData';
+import type { BusinessDayOption } from './bookingUtils';
 import type { BusinessStatus } from './businessHours';
 
 export interface AssistantAction {
@@ -13,8 +14,8 @@ export interface AssistantReply {
 }
 
 export const QUICK_CHIPS = [
+  'Agendar Corte',
   'Valores dos Cursos',
-  'Curso Completo 30h',
   'Local e Horários',
   'Fazer Inscrição',
 ] as const;
@@ -29,6 +30,111 @@ export function normalizeText(input: string): string {
 
 function hasAny(text: string, keywords: string[]): boolean {
   return keywords.some((kw) => text.includes(kw));
+}
+
+/**
+ * Detects whether a user message asks to book a haircut/appointment
+ * without confusing course enrollment queries ("vaga no curso").
+ */
+export function isBookingIntent(rawQuery: string): boolean {
+  const q = normalizeText(rawQuery);
+  if (!q) return false;
+
+  // Exclude explicit course enrollment inquiries
+  if (hasAny(q, ['curso', 'turma', 'matricula', 'inscric'])) {
+    return false;
+  }
+
+  return hasAny(q, [
+    'agendar',
+    'agendamento',
+    'agende',
+    'cortar',
+    'marcar corte',
+    'marcar um corte',
+    'marcar horario',
+    'marcar um horario',
+    'horario disponivel',
+    'horarios disponiveis',
+    'horarios livres',
+    'horario livre',
+    'tem vaga',
+    'vaga hoje',
+    'vaga amanha',
+    'quero corte',
+    'quero um corte',
+    'reservar horario',
+    'fazer barba',
+    'fazer a barba',
+    'fazer degrade',
+    'fazer o pezinho',
+  ]);
+}
+
+/**
+ * Matches a typed service name against active Firestore service names.
+ */
+export function matchServiceFromText(
+  rawQuery: string,
+  serviceNames: string[]
+): string | null {
+  const q = normalizeText(rawQuery);
+  if (!q || serviceNames.length === 0) return null;
+
+  // Exact match first
+  const exact = serviceNames.find((name) => normalizeText(name) === q);
+  if (exact) return exact;
+
+  // Contains longest matching service name (e.g., "Corte + Barba" before "Barba")
+  const byLength = [...serviceNames].sort((a, b) => b.length - a.length);
+  const included = byLength.find((name) => {
+    const n = normalizeText(name);
+    return q.includes(n) || (q.length >= 3 && n.includes(q));
+  });
+  return included ?? null;
+}
+
+/**
+ * Matches a typed date (e.g., "hoje", "amanhã", "23/12", weekday) against upcoming business days.
+ */
+export function matchDateFromText(
+  rawQuery: string,
+  days: BusinessDayOption[]
+): BusinessDayOption | null {
+  const q = normalizeText(rawQuery);
+  if (!q || days.length === 0) return null;
+
+  if (q.includes('hoje')) {
+    return days.find((d) => d.relativeTag === 'Hoje') ?? days[0];
+  }
+  if (q.includes('amanha')) {
+    return days.find((d) => d.relativeTag === 'Amanhã') ?? null;
+  }
+
+  const dmMatch = q.match(/(\d{1,2})\/(\d{1,2})/);
+  if (dmMatch) {
+    const dd = dmMatch[1].padStart(2, '0');
+    const mm = dmMatch[2].padStart(2, '0');
+    const prefix = `${dd}/${mm}`;
+    return days.find((d) => d.labelBr.startsWith(prefix)) ?? null;
+  }
+
+  const weekdayMap: Array<{ tokens: string[]; short: string }> = [
+    { tokens: ['segunda', 'seg'], short: 'Seg' },
+    { tokens: ['terca', 'ter'], short: 'Ter' },
+    { tokens: ['quarta', 'qua'], short: 'Qua' },
+    { tokens: ['quinta', 'qui'], short: 'Qui' },
+    { tokens: ['sexta', 'sex'], short: 'Sex' },
+    { tokens: ['sabado', 'sab'], short: 'Sáb' },
+  ];
+
+  for (const entry of weekdayMap) {
+    if (entry.tokens.some((tok) => q.includes(tok))) {
+      return days.find((d) => d.weekdayShort === entry.short) ?? null;
+    }
+  }
+
+  return null;
 }
 
 export function generateAssistantReply(
